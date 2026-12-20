@@ -1,5 +1,5 @@
 name: "Agent Passport NHI Audit"
-description: "Zero-trust Non-Human Identity (NHI) audit for AI agent fleets: HMAC-SHA256 signatures, SoD conflicts, blast-radius scoring, and SARIF."
+description: "Zero-trust NHI audit for AI agent fleets: HMAC-SHA256 signatures, SoD checks, blast-radius scoring, and SARIF."
 author: "Rashid (metopq)"
 branding:
   icon: "shield"
