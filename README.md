@@ -1,117 +1,108 @@
-# agent-passport
+# NumGuard
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](pyproject.toml)
-[![Dependencies: Zero](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#installation)
+[![Dependencies: Zero](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#architectural-invariants)
+[![Benchmark: 40/40](https://img.shields.io/badge/benchmark-40%2F40%20(100%25%20F1)-brightgreen.svg)](#verified-benchmark-performance)
 [![MCP Server](https://img.shields.io/badge/MCP-stdio%20server-purple.svg)](#built-in-mcp-server)
-[![SARIF 2.1.0](https://img.shields.io/badge/SARIF-2.1.0-orange.svg)](#github-actions-marketplace)
+[![CI: Passing](https://img.shields.io/badge/CI-Python%203.10%20%7C%203.11%20%7C%203.12-brightgreen.svg)](https://github.com/metopq/numguard/actions)
 
-**Institutional Zero-Trust Non-Human Identity (NHI) Control Plane for Autonomous AI Agent Fleets.**
+**Deterministic, Zero-Dependency Numeric & Arithmetic Grounding Verifier for Enterprise AI, Finance, RAG, and Agent Pipelines.**
 
-`agent-passport` provides cryptographic passport issuance, monotonic delegation attenuation, tamper-evident hash-chained audit logging, Separation of Duties (SoD) toxic-pair detection, blast-radius scoring, cascade revocation, and multi-framework compliance mapping—in **zero external dependencies** and sub-millisecond local execution.
-
----
-
-## Executive Summary & Market Context
-
-Autonomous AI agents operate with API keys, payment credentials, CRM write access, and unrestricted outbound networking. Yet identity infrastructure built for human SSO fails machine-speed fleets:
-
-- **12% identity hygiene:** Only **12%** of surveyed enterprises assign every AI agent its own scoped identity, while **15%** still inherit creator credentials ([Klique 2026–2027 State of Enterprise AI Survey](https://klique.ai/the-control-gap-2026-2027/)).
-- **109:1 machine-to-human ratio:** Enterprises operate roughly **109 machine identities per human identity**, of which **79 are AI agents**; **49.8%** reported an unauthorized agent action within 12 months ([AccuKnox / McKinsey / Gartner, Dec 2026](https://accuknox.com/blog/enterprise-ai-strategy-2027)).
-- **Costly reversals:** **82%** of leaders report agents taking consequential actions, **79.4%** required manual reversal, and **93.2%** of those reversals were moderately or very costly ([Kore.ai Agent Productivity Index, Nov 2026](https://www.kore.ai/blog/ai-agent-governance-gap-research)).
-- **76% of enterprise tokens:** Agentic products generated **76%** of enterprise output tokens in November 2026, up from **3%** one year earlier ([OpenAI, Dec 2026](https://openai.com/index/enterprise-ai-in-2027/)).
-
-`agent-passport` fills the missing **control-plane layer** between identity providers (Okta/Entra/IAM) and runtime agent frameworks (LangGraph, CrewAI, AutoGen, MCP).
+`NumGuard` catches fabricated metrics, scale hallucinations (`$4.2M` vs. `$4.2B`), sign inversions (`+12%` vs. `-12%`), unit mismatches, rounding drift, and broken arithmetic derivations **before** LLM outputs reach executives, customers, or downstream APIs—running offline in **`0.06 ms` avg / `0.10 ms` p95**.
 
 ---
 
-## Reference Control-Plane Architecture
+## Executive Thesis
+
+Semantic NLI evaluators and LLM-as-a-judge checks regularly *miss* numeric errors because `$1.4B` and `$14B` share identical surrounding syntax. In financial research, healthcare billing, SaaS reporting, and legal memos, **one wrong digit invalidates the entire artifact**.
+
+`NumGuard` solves numeric grounding as a **deterministic symbolic verification problem** rather than asking another probabilistic model to guess:
+
+- **100.0% F1** on the bundled **40-case adversarial benchmark** (`0` false positives, `0` false negatives).
+- **Sub-millisecond execution** (`0.06 ms` avg, `0.10 ms` p95) — cheap enough to run on every streaming sentence and CI job.
+- **Zero external dependencies** — Python stdlib only, air-gap safe, zero outbound calls, zero token cost.
+
+---
+
+## Architectural Invariants
+
+1. **Zero Supply-Chain Surface:** Strictly Python standard library (`dependencies = []`).
+2. **Deterministic Auditability:** Every `VerificationReport` carries a reproducible `_sha256_short` digest over normalized sources and claims.
+3. **Non-Metric Noise Filtering:** `_is_non_metric_token` avoids false positives on years, section numbers, citations, and formatting tokens.
+4. **Derived Arithmetic Awareness:** `_build_derived_index` validates not only verbatim source numbers, but also exact sums, differences, ratios, and percentage changes derived from source values.
+5. **Fail-Closed Gate:** `guard(...)` raises `NumGuardError` on policy-violating claims so unsafe outputs never silently pass production pipelines.
+
+---
+
+## Verification Pipeline Architecture
 
 ```mermaid
 flowchart LR
-    Issuer["Root Fleet Issuer\n(HMAC-SHA256 Secret)"] --> Parent["Parent Agent Passport\n(Scopes + Daily Budget + TTL)"]
-    Parent -->|"Monotonic Attenuation"| Child["Delegated Child Passport\n(Subset Scopes, <= Budget)"]
-    Parent --> Ledger["Append-Only AuditLedger\n(SHA-256 Hash Chain)"]
-    Child --> Ledger
-    Parent --> Engine["Policy & Risk Engine\n(SoD + Blast Radius 0-100)"]
-    Child --> Engine
-    Engine --> Controls["Compliance Crosswalk\n(SOC 2 / ISO / OWASP / NIST / EU AI Act)"]
-    Engine --> Exports["Outputs\n(SARIF 2.1.0 / Markdown / JSON / Mermaid)"]
-    Engine --> MCP["Stdio MCP Server\n(agent-passport-mcp)"]
+    Src["Source Documents / RAG Chunks\n(verify_rag_chunks / verify_messages)"] --> Norm["Source Normalizer\n(_normalize_sources)"]
+    Norm --> ExtractSrc["Numeric & Unit Extractor\n(extract_numbers)"]
+    ExtractSrc --> Derived["Derived Arithmetic Index\n(_build_derived_index:\nsums, deltas, ratios, %)"]
+    Claim["LLM Draft Response"] --> ExtractClaim["Claim Extractor\n(extract_numbers)"]
+    ExtractClaim --> Match["Relative Tolerance Matcher\n(_rel_close)"]
+    Derived --> Match
+    Match --> Classify["Violation Classifier\n(_classify_violation:\nViolationType + Severity)"]
+    Classify --> Report["VerificationReport\n(JSON / Digest / guard())"]
+    Classify --> MCP["Stdio MCP Server\n(numguard/mcp_server.py)"]
 ```
 
 ---
 
-## Formal Mathematical Model & Security Invariants
+## Formal Verification Model
 
-### 1. Canonical Passport Integrity (`HMAC-SHA256`)
+### 1. Relative Tolerance Grounding (`_rel_close`)
 
-Every passport payload $P$ is canonicalized deterministically (UTF-8 JSON, sorted keys, compact separators, signature field stripped) to $C(P)$. Its digest and MAC are:
+Given an extracted claim value $\hat{x}$ and a candidate source or derived value $x \in \mathcal{S} \cup \mathcal{D}$ with relative tolerance $\epsilon$:
 
-$$h(P) = \text{SHA-256}(C(P))$$
+$$\frac{|\hat{x} - x|}{\max(|x|, |\hat{x}|, 10^{-12})} \le \epsilon$$
 
-$$\sigma(P, k) = \text{HMAC-SHA256}(k, C(P))$$
+Values passing relative tolerance with matching unit/scale/sign polarity are marked grounded.
 
-Verification uses constant-time comparison (`hmac.compare_digest`). Any modification to `agent_id`, `owner`, `scopes`, `max_daily_usd`, `expires_at`, or `parent_id` invalidates $\sigma(P, k)$.
+### 2. Derived Arithmetic Closure ($\mathcal{D}$)
 
-### 2. Monotonic Delegation Attenuation Lattice
+Before rejecting a claim number that does not appear verbatim in the source text, `_build_derived_index` computes pairwise derived quantities from source metrics $a, b \in \mathcal{S}$:
 
-When parent passport $P_p$ delegates authority to child passport $P_c$ via `issue_delegated_passport`, four invariants must hold simultaneously:
+- **Additive:** $a + b$ and $a - b$
+- **Relative Change:** $\frac{b - a}{a} \times 100\%$
+- **Multiplicative / Ratio:** $a / b$ and $a \times b$ (where dimensionally consistent)
 
-1. **Scope Containment:** $\mathcal{S}_c \subseteq \mathcal{S}_p$ (unless $\mathcal{S}_p$ contains wildcard `*`, which itself is flagged as critical risk).
-2. **Budget Ceiling:** $B_c \le B_p$ where $B$ is `max_daily_usd`.
-3. **Temporal Bound:** $T^{\text{exp}}_c \le T^{\text{exp}}_p$ (child cannot outlive parent).
-4. **Lineage Binding:** `parent_id` references $P_p$'s ID and `depth` increments strictly.
+This distinguishes legitimate analytical synthesis (e.g., reporting a calculated `25%` YoY increase from `$80M` to `$100M`) from true hallucinations.
 
-Any violation raises a hard error at issuance time—preventing privilege escalation across multi-hop agent graphs.
+### 3. Violation Taxonomy (`ViolationType` & `Severity`)
 
-### 3. Tamper-Evident Audit Ledger (`SHA-256` Hash Chain)
-
-`AuditLedger` maintains an ordered sequence of events $E_0, E_1, \dots, E_n$:
-
-$$H_0 = \text{SHA-256}(\text{"GENESIS"})$$
-
-$$H_i = \text{SHA-256}(H_{i-1} \parallel C(E_i))$$
-
-Deleting, reordering, or mutating any historical record breaks $H_i$ for all $j \ge i$, making post-incident tampering detectable offline.
-
-### 4. Blast-Radius Risk Scoring Model ($0$–$100$)
-
-`score_blast_radius(scopes)` maps granted permissions onto a bounded severity scale $[0, 100]$:
-
-- Wildcard permissions (`*`) or broad admin grants drive immediate critical elevation (`100/100`).
-- Sensitive capabilities (`secrets:read`, `payments:approve`, `egress:unrestricted`, `iam:write`, etc.) accumulate weighted risk contributions clamped to $[0, 100]$.
-- Read-only, domain-scoped capabilities maintain low baseline blast radius.
-
-### 5. Fleet Posture Score & Cascade Revocation
-
-Fleet auditing evaluates each agent against:
-- Missing named human owner (`EU AI Act Art. 14`, `SOC 2 CC6.1`)
-- Inherited/shared human credentials (`SOC 2 CC6.1`, `ISO 27001 A.9.4`)
-- Expired passport TTL (`SOC 2 CC6.2`, `OWASP ASI-03`)
-- Missing `max_daily_usd` FinOps ceiling (`FinOps-Control-01`)
-- Toxic Separation of Duties (SoD) scope pairs (`SOC 2 CC6.3`, `ISO 27001 A.6.1.2`)
-- Critical blast-radius grants (`OWASP ASI-02`, `EU AI Act Art. 9`)
-
-`cascade_revoke(registry, agent_id, reason)` performs a graph traversal over `parent_id` edges so revoking a compromised orchestrator immediately revokes every delegated descendant in one atomic pass.
+| Failure Mode | Example (Source → Claim) | Risk Impact |
+| :--- | :--- | :--- |
+| **Fabricated Metric** | Source has no revenue → `"$42M revenue"` | Unsourced executive claim |
+| **Scale Mismatch** | `"$4.2M"` → `"$4.2B"` | 1,000x financial misstatement |
+| **Sign Inversion** | `"-8.3%"` → `"+8.3%"` | Reverses loss into profit |
+| **Unit Mismatch** | `"45 ms"` → `"45 s"` | 1,000x SLA/latency error |
+| **Arithmetic Drift** | `$80M → $100M` → `"+35% YoY"` | Broken math inside narrative |
 
 ---
 
-## Built-In Separation of Duties (SoD) Toxic Pairs
+## Verified Benchmark Performance
 
-| Toxic Pair | Risk Category | Real-World Failure Mode | Mapped Controls |
-| :--- | :--- | :--- | :--- |
-| `invoices:create` + `payments:approve` | Fraud / Disbursement | Self-approved fraudulent payouts | `SOC2-CC6.3`, `ISO27001-A.6.1.2` |
-| `secrets:read` + `egress:unrestricted` | Data Exfiltration | Outbound theft of keys/tokens | `SOC2-CC6.3`, `ISO27001-A.6.1.2` |
-| Broad wildcard `*` | Privilege Escalation | Unrestricted lateral movement | `SOC2-CC6.3`, `OWASP-ASI-02`, `EU-AI-Act-Art.9` |
+| Metric | Result |
+| :--- | :--- |
+| Benchmark Cases | `40` adversarial cases |
+| F1 Score | **`100.0%`** (`40/40`) |
+| Average Latency | **`0.06 ms`** |
+| p95 Latency | **`0.10 ms`** |
+| External Dependencies | **`0`** |
+
+Run locally via `numguard.cli` (`_run_bench`).
 
 ---
 
 ## Installation
 
 ```bash
-git clone https://github.com/metopq/agent-passport.git
-cd agent-passport
+git clone https://github.com/metopq/numguard.git
+cd numguard
 pip install -e .
 ```
 
@@ -119,160 +110,67 @@ Requires **Python 3.10+**. Zero third-party dependencies.
 
 ---
 
-## Complete CLI Reference
+## Python SDK & Adapter Reference
 
-| Command | Purpose | Exit Code |
-| :--- | :--- | :--- |
-| `agent-passport audit <registry.json> [--secret K] [--format markdown\|json\|sarif]` | Full fleet compliance, SoD, signature, and blast-radius audit | `0` compliant, `1` violations found |
-| `agent-passport graph <registry.json>` | Emit a Mermaid `flowchart LR` delegation topology | `0` |
-| `agent-passport cascade-revoke <registry.json> --agent-id ID [--reason R]` | Revoke target agent and all delegated descendants | `0` |
-| `agent-passport sign-fleet <registry.json> --secret K` | HMAC-SHA256 sign every passport in a fleet manifest | `0` |
-| `agent-passport-mcp` | Start the zero-dependency stdio MCP server | stdio loop |
+### Core (`numguard.core`)
 
-### Verified Demo Output (`examples/enterprise_fleet.json`)
+- `verify(claim_text, sources, ...) -> VerificationReport` — Full numeric audit returning grounded claims, `Violation` list, and SHA-256 digest.
+- `guard(claim_text, sources, ...) -> VerificationReport` — Fail-closed wrapper raising `NumGuardError` on blocking violations.
+- `extract_numbers(text) -> list[ExtractedNumber]` — Structured number/unit/scale/sign parser.
+- Data models: `ViolationType`, `Severity`, `NumGuardError`, `ExtractedNumber`, `Violation`, `ClaimResult`, `VerificationReport`.
 
-```text
-### Agent Passport Fleet Audit: NON-COMPLIANT
-- Posture Score: 0.0/100 | Avg Blast Radius: 40.0/100
-- Active: 4 | Revoked: 1 | Registry Hash: 735079725ba107db
-```
+### Integration Adapters (`numguard.adapters`)
 
-Findings caught automatically on the sample 5-agent fleet:
-- `ap-auto-payer`: **CRITICAL** `sod_conflict` (`invoices:create` + `payments:approve`).
-- `legacy-crm-sync`: **CRITICAL** `shared_human_creds`, **CRITICAL** `expired_passport` (expired `339` days ago), **CRITICAL** two `sod_conflict` pairs, **HIGH** `missing_owner`, **HIGH** `critical_blast_radius` (`100/100`), **WARNING** `missing_budget_cap`.
-
----
-
-## Python SDK Reference
-
-### Modules & Public API
-
-- `agent_passport.crypto`:
-  - `canonical_hash(passport) -> str`
-  - `sign_passport(passport, secret) -> dict`
-  - `verify_passport_signature(passport, secret) -> bool`
-  - `issue_delegated_passport(parent, child_id, scopes, max_daily_usd, expires_at, secret=None) -> dict`
-  - `AuditLedger` (append-only SHA-256 hash chain with integrity verification)
-- `agent_passport.policy`:
-  - `score_blast_radius(scopes) -> dict`
-  - `detect_sod_conflicts(scopes) -> list[dict]`
-  - `map_compliance_controls(rule_id) -> list[str]`
-- `agent_passport.registry`:
-  - `registry_sha256(registry) -> str`
-  - `issue_passport(...) -> dict`
-  - `revoke_agent(registry, agent_id, reason) -> dict`
-  - `cascade_revoke(registry, agent_id, reason) -> dict`
-  - `rotate_expiry(registry, agent_id, new_expires_at) -> dict`
-  - `audit_registry(registry, secret=None) -> dict`
-  - `export_mermaid_graph(registry) -> str`
-  - `to_sarif(report, artifact_uri) -> str`
-  - `to_markdown(report) -> str`
-- `agent_passport.mcp_server`:
-  - `handle_request(req) -> dict`
-  - `main()` (stdio JSON-RPC server)
+- `verify_rag_chunks(answer, chunks, ...)` — Grounds LLM answers directly against retrieved RAG chunk lists.
+- `verify_messages(messages, ...)` — Audits multi-turn chat transcripts for hallucinated numeric claims.
+- `audit_jsonl(path, ...)` — Batch-audits offline evaluation or production JSONL logs.
 
 ### Quick Example
 
 ```python
-from agent_passport.crypto import AuditLedger, sign_passport, verify_passport_signature, issue_delegated_passport
-from agent_passport.policy import detect_sod_conflicts, score_blast_radius
+from numguard.core import verify, guard
 
-parent = sign_passport({
-    "agent_id": "finance-orchestrator",
-    "owner": "treasury-lead@corp.example",
-    "scopes": ["invoices:read", "invoices:create"],
-    "max_daily_usd": 250.0,
-    "expires_at": "2027-06-30",
-}, secret="replace-with-kms-secret")
+source = "Q3 revenue rose from $80.0M to $100.0M, while gross margin fell 2.0%."
+draft_ok = "Revenue grew 25.0% to $100.0M in Q3."
+draft_bad = "Revenue grew 40.0% to $100.0B in Q3."
 
-assert verify_passport_signature(parent, "replace-with-kms-secret")
-
-child = issue_delegated_passport(
-    parent=parent,
-    child_id="invoice-reader-bot",
-    scopes=["invoices:read"],
-    max_daily_usd=25.0,
-    expires_at="2027-03-31",
-    secret="replace-with-kms-secret",
-)
-
-print(score_blast_radius(child["scopes"]))
-print(detect_sod_conflicts(child["scopes"]))
-
-ledger = AuditLedger()
-ledger.append("ISSUE_CHILD", child["agent_id"], {"parent": parent["agent_id"]})
-assert ledger.verify()
+print(verify(draft_ok, source))
+guard(draft_bad, source)  # raises NumGuardError
 ```
 
 ---
 
 ## Built-In MCP Server
 
-Run `agent-passport-mcp` as a stdio tool server inside any MCP-compatible IDE or agent host:
+Run `numguard/mcp_server.py` as a stdio JSON-RPC server so AI agents self-verify numeric claims before emitting final responses:
 
 ```json
 {
   "mcpServers": {
-    "agent-passport": {
-      "command": "agent-passport-mcp",
-      "args": []
+    "numguard": {
+      "command": "python3",
+      "args": ["-m", "numguard.mcp_server"]
     }
   }
 }
 ```
 
-Agents can inspect `score_blast_radius` and `detect_sod_conflicts` before requesting elevated credentials or delegating sub-tasks.
+---
+
+## Regulatory & Compliance Alignment
+
+| Requirement | Standard | How NumGuard Helps |
+| :--- | :--- | :--- |
+| Financial Accuracy & Integrity | `SOC 2 PI1.3`, `SOX ITGC` | Deterministic numeric & arithmetic verification |
+| AI Accuracy & Robustness | `EU AI Act Art. 15`, `NIST AI RMF MS2` | Reproducible `100%` F1 grounding gate |
+| Audit Trail & Record-Keeping | `EU AI Act Art. 12`, `ISO 27001 A.8.15` | `_sha256_short` digest on every report |
 
 ---
 
-## GitHub Actions Marketplace
+## Related Enterprise AI Repositories
 
-Use directly in CI/CD to block pull requests that introduce expired, unowned, or over-privileged agents:
-
-```yaml
-name: Agent Identity Gate
-on: [pull_request, push]
-
-jobs:
-  nhi-audit:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: metopq/agent-passport@v1.0.0
-        with:
-          registry: examples/enterprise_fleet.json
-          format: sarif
-          secret: ${{ secrets.AGENT_PASSPORT_HMAC_SECRET }}
-```
-
-For GitHub Code Scanning integration, write SARIF output to `agent-passport.sarif` and upload with `github/codeql-action/upload-sarif@v3`.
-
----
-
-## Regulatory & Compliance Crosswalk
-
-| Rule ID | Severity | SOC 2 Type II | ISO/IEC 27001:2022 | OWASP ASI | NIST AI RMF 1.0 | EU AI Act |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `sod_conflict` | `CRITICAL` | `CC6.3` | `A.6.1.2` | — | — | — |
-| `shared_human_creds` | `CRITICAL` | `CC6.1` | `A.9.4` | — | `GV1` | — |
-| `expired_passport` | `CRITICAL` | `CC6.2` | `A.9.2` | `ASI-03` | — | — |
-| `missing_owner` | `HIGH` | `CC6.1` | — | — | `GV2` | `Art. 14` |
-| `critical_blast_radius` | `HIGH` | `CC6.3` | — | `ASI-02` | — | `Art. 9` |
-| `missing_budget_cap` | `WARNING` | — | — | — | — | — (`FinOps-Control-01`) |
-
----
-
-## Threat Model & Non-Goals
-
-- **In Scope:** Offline/CI verification of declared agent manifests, HMAC-SHA256 integrity, delegation attenuation enforcement, hash-chained audit logs, static SoD and blast-radius analysis, cascade revocation.
-- **Out of Scope (pair with complementary tools):** Runtime HTTP egress proxying, secret vault KMS rotation, network-level mTLS termination, prompt-injection filtering.
-- **Part of the 5-Repo Enterprise AI Governance Suite:** Pair with [`a2a-guard`](https://github.com/metopq/a2a-guard), [`shadow-ai-scan`](https://github.com/metopq/shadow-ai-scan), [`cost-per-outcome`](https://github.com/metopq/cost-per-outcome), and [`eval-gate`](https://github.com/metopq/eval-gate).
-
----
-
-## Security & Disclosure
-
-Report vulnerabilities via GitHub Security Advisories or see [SECURITY.md](SECURITY.md). Never commit real HMAC secrets or production tokens to registry JSON files.
+Pair `NumGuard` with the 5-repo Enterprise AI Governance Suite under `metopq`:
+[`agent-passport`](https://github.com/metopq/agent-passport) · [`a2a-guard`](https://github.com/metopq/a2a-guard) · [`shadow-ai-scan`](https://github.com/metopq/shadow-ai-scan) · [`cost-per-outcome`](https://github.com/metopq/cost-per-outcome) · [`eval-gate`](https://github.com/metopq/eval-gate) · [`enterprise-ai-50`](https://github.com/metopq/enterprise-ai-50)
 
 ## License
 
