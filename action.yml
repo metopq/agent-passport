@@ -1,17 +1,31 @@
 name: "Agent Passport NHI Audit"
-description: "Audit AI agent fleets for expired passports, shared human credentials, SoD conflicts, and excessive blast radius."
+description: "Zero-trust Non-Human Identity (NHI) audit for AI agent fleets: HMAC-SHA256 signatures, SoD conflicts, blast-radius scoring, and SARIF."
+author: "Rashid (metopq)"
 branding:
   icon: "shield"
   color: "blue"
 inputs:
   registry:
+    description: "Path to the agent fleet registry JSON file."
     required: true
-    description: "Path to agent_registry.json"
   format:
+    description: "Output format: markdown, json, or sarif."
     required: false
     default: "markdown"
+  secret:
+    description: "Optional HMAC-SHA256 secret to verify passport signatures."
+    required: false
+    default: ""
 runs:
   using: "composite"
   steps:
-    - shell: bash
-      run: python3 -m agent_passport.cli audit "${{ inputs.registry }}" --format "${{ inputs.format }}"
+    - name: Run agent-passport audit
+      shell: bash
+      env:
+        PYTHONPATH: "${{ github.action_path }}"
+      run: |
+        ARGS=(audit "${{ inputs.registry }}" --format "${{ inputs.format }}")
+        if [ -n "${{ inputs.secret }}" ]; then
+          ARGS+=(--secret "${{ inputs.secret }}")
+        fi
+        python3 -m agent_passport.cli "${ARGS[@]}"
