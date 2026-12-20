@@ -1,9 +1,12 @@
 from __future__ import annotations
+
+import hashlib
 import json
 from datetime import date
 from typing import Any, Mapping, Sequence
 
 HIGH_PRIV_SCOPES = {"*", "admin", "db:write", "secrets:read", "payments:send", "iam:manage", "code:deploy"}
+
 
 def score_blast_radius(scopes: Sequence[str], *, inherits_human_creds: bool = False) -> dict[str, Any]:
     s_set = {s.lower() for s in scopes}
@@ -11,6 +14,7 @@ def score_blast_radius(scopes: Sequence[str], *, inherits_human_creds: bool = Fa
     score = min(100, len(s_set) * 8 + len(hits) * 25 + (30 if inherits_human_creds else 0))
     tier = "CRITICAL" if score >= 70 else "HIGH" if score >= 45 else "MEDIUM" if score >= 20 else "LOW"
     return {"score": score, "tier": tier, "high_priv_scopes": hits}
+
 
 def audit_registry(registry: Mapping[str, Any], *, today: date | None = None, warn_days: int = 30) -> dict[str, Any]:
     ref = today or date.today()
@@ -51,6 +55,7 @@ def audit_registry(registry: Mapping[str, Any], *, today: date | None = None, wa
         "issues": issues,
     }
 
+
 def revoke_agent(registry: dict[str, Any], agent_id: str, reason: str = "manual_kill_switch") -> dict[str, Any]:
     for a in registry.get("agents", []):
         if a.get("id") == agent_id:
@@ -58,3 +63,29 @@ def revoke_agent(registry: dict[str, Any], agent_id: str, reason: str = "manual_
             a["revocation_reason"] = reason
             return {"revoked": True, "agent_id": agent_id, "reason": reason}
     return {"revoked": False, "agent_id": agent_id, "error": "not_found"}
+
+
+def registry_sha256(registry: Mapping[str, Any]) -> str:
+    return hashlib.sha256(json.dumps(registry, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+
+
+def rotate_expiry(registry: dict[str, Any], agent_id: str, new_expires_on: str) -> dict[str, Any]:
+    for a in registry.get("agents", []):
+        if a.get("id") == agent_id:
+            old = a.get("expires_on")
+            a["expires_on"] = new_expires_on
+            return {"rotated": True, "agent_id": agent_id, "old_expiry": old, "new_expiry": new_expires_on}
+    return {"rotated": False, "agent_id": agent_id, "error": "not_found"}
+
+
+def to_markdown(audit: dict[str, Any]) -> str:
+    status = "COMPLIANT" if audit["compliant"] else "NON-COMPLIANT"
+    lines = [
+        f"### Agent Passport Audit: {status}",
+        f"- Active: **{audit['active']}** | Revoked: **{audit['revoked']}** | Total: **{audit['total_agents']}**",
+    ]
+    if audit["issues"]:
+        lines.extend(["", "| Severity | Agent | Issue |", "| :--- | :--- | :--- |"])
+        for i in audit["issues"]:
+            lines.append(f"| {i['severity']} | `{i['agent_id']}` | {i['issue']} |")
+    return "\n".join(lines)

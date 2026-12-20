@@ -1,0 +1,23 @@
+{
+  "agents": [
+    {
+      "id": "billing-bot",
+      "owner": "rashid",
+      "status": "active",
+      "expires_on": "2027-06-01",
+      "scopes": [
+        "invoices:read"
+      ]
+    },
+    {
+      "id": "legacy-sync",
+      "owner": "",
+      "status": "active",
+      "expires_on": "2026-01-01",
+      "inherits_human_creds": true,
+      "scopes": [
+        "*"
+      ]
+    }
+  ]
+}
