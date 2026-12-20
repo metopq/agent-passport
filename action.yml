@@ -1,0 +1,17 @@
+name: "Agent Passport NHI Audit"
+description: "Audit AI agent fleets for expired passports, shared human credentials, SoD conflicts, and excessive blast radius."
+branding:
+  icon: "shield"
+  color: "blue"
+inputs:
+  registry:
+    required: true
+    description: "Path to agent_registry.json"
+  format:
+    required: false
+    default: "markdown"
+runs:
+  using: "composite"
+  steps:
+    - shell: bash
+      run: python3 -m agent_passport.cli audit "${{ inputs.registry }}" --format "${{ inputs.format }}"

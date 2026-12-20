@@ -4,17 +4,18 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-passport"
-version = "0.2.0"
-description = "Non-Human Identity (NHI) registry, expiry auditor, blast-radius scorer, and kill-switch manifest for AI agents."
+version = "1.0.0"
+description = "Zero-dependency Non-Human Identity (NHI) control plane for AI agents: cryptographic passports, delegation attenuation, SoD conflict detection, cascade revocation, hash-chained audit ledgers, SARIF & MCP."
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.10"
 authors = [{name = "Rashid", email = "metopq@users.noreply.github.com"}]
-keywords = ["ai-agents", "identity", "nhi", "security", "iam", "governance", "python"]
+keywords = ["ai-agents", "identity", "nhi", "zero-trust", "iam", "security", "compliance", "mcp", "sarif", "python"]
 dependencies = []
 
 [project.scripts]
 agent-passport = "agent_passport.cli:main"
+agent-passport-mcp = "agent_passport.mcp_server:main"
 
 [tool.setuptools.packages.find]
 include = ["agent_passport*"]

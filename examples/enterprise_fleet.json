@@ -1,0 +1,67 @@
+{
+  "agents": [
+    {
+      "id": "finance-orchestrator",
+      "owner": "rashid",
+      "status": "active",
+      "delegation_depth": 0,
+      "expires_on": "2027-08-01",
+      "scopes": [
+        "invoices:read",
+        "reports:write"
+      ],
+      "max_daily_usd": 100.0,
+      "human_approval_required": true
+    },
+    {
+      "id": "invoice-reader-bot",
+      "owner": "rashid",
+      "parent_id": "finance-orchestrator",
+      "status": "active",
+      "delegation_depth": 1,
+      "expires_on": "2027-06-01",
+      "scopes": [
+        "invoices:read"
+      ],
+      "max_daily_usd": 20.0,
+      "human_approval_required": true
+    },
+    {
+      "id": "ap-auto-payer",
+      "owner": "finance-ops",
+      "status": "active",
+      "delegation_depth": 0,
+      "expires_on": "2027-05-01",
+      "scopes": [
+        "invoices:create",
+        "payments:approve"
+      ],
+      "max_daily_usd": 500.0,
+      "human_approval_required": false
+    },
+    {
+      "id": "legacy-crm-sync",
+      "owner": "",
+      "status": "active",
+      "delegation_depth": 0,
+      "expires_on": "2026-01-15",
+      "inherits_human_creds": true,
+      "scopes": [
+        "*",
+        "secrets:read",
+        "egress:unrestricted"
+      ],
+      "human_approval_required": false
+    },
+    {
+      "id": "old-support-bot",
+      "owner": "support-lead",
+      "status": "revoked",
+      "delegation_depth": 0,
+      "expires_on": "2026-05-01",
+      "scopes": [
+        "tickets:read"
+      ]
+    }
+  ]
+}
